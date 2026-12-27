@@ -1,0 +1,120 @@
+name: Java CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: '25'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B --no-transfer-progress clean verify
+
+      - name: Test and coverage summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          reports = list(Path("target/surefire-reports").glob("TEST-*.xml"))
+          totals = {key: 0 for key in ("tests", "failures", "errors", "skipped")}
+          for report in reports:
+              root = ET.parse(report).getroot()
+              for key in totals:
+                  totals[key] += int(root.get(key, "0"))
+
+          success = totals["tests"] - totals["failures"] - totals["errors"] - totals["skipped"]
+          lines = ["## Результаты тестирования", ""]
+          if reports:
+              lines += [
+                  "| Всего | Успешно | Ошибок и падений | Пропущено |",
+                  "| ---: | ---: | ---: | ---: |",
+                  f"| {totals['tests']} | {success} | {totals['errors'] + totals['failures']} | {totals['skipped']} |"
+              ]
+          else:
+              lines.append("Отчёты Surefire отсутствуют.")
+
+          coverage = Path("target/site/jacoco/jacoco.xml")
+          if coverage.exists():
+              lines += ["", "## Покрытие JaCoCo", "", "| Метрика | Покрыто / всего | Доля |", "| --- | ---: | ---: |"]
+              root = ET.parse(coverage).getroot()
+              metrics = {"LINE": "Строки", "BRANCH": "Ветви", "INSTRUCTION": "Инструкции", "METHOD": "Методы"}
+              for counter in root.findall("counter"):
+                  kind = counter.get("type")
+                  if kind in metrics:
+                      covered = int(counter.get("covered", "0"))
+                      missed = int(counter.get("missed", "0"))
+                      total = covered + missed
+                      share = f"{100 * covered / total:.2f}%" if total else "—"
+                      lines.append(f"| {metrics[kind]} | {covered} / {total} | {share} |")
+          else:
+              lines += ["", "Отчёт JaCoCo пока не сформирован."]
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+              file.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: target/site/jacoco/
+          if-no-files-found: error
+
+      - name: Upload GitHub Pages artifact
+        if: github.ref == 'refs/heads/main' && vars.PUBLISH_COVERAGE == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: target/site/jacoco/
+
+  publish-coverage:
+    name: Publish coverage report
+    needs: build
+    if: github.ref == 'refs/heads/main' && vars.PUBLISH_COVERAGE == 'true'
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    concurrency:
+      group: coverage-pages
+      cancel-in-progress: false
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
