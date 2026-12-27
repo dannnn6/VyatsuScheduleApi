@@ -83,4 +83,45 @@ class LessonNormalizerTest {
         assertEquals("Математика", lesson.title());
         assertTrue(normalizer.splitLessons("   ").isEmpty());
     }
+
+    @Test
+    void removesCommaAfterGroupWithoutSubgroup() {
+        ParsedLesson lesson = normalize(GROUP + ", Математика Лекция Иванов И.И. 14-202");
+        assertEquals(GROUP, lesson.groupName());
+        assertNull(lesson.subgroup());
+        assertEquals("Математика", lesson.title());
+    }
+
+    @Test
+    void ignoresLessonTypeAfterTeacher() {
+        ParsedLesson lesson = normalize("Математика Иванов И.И. Лекция");
+        assertNull(lesson.lessonType());
+        assertEquals("Математика Иванов И.И. Лекция", lesson.title());
+    }
+
+    @Test
+    void ignoresTextThatIsNotRoom() {
+        ParsedLesson missing = normalize("Математика Лекция дистанционно");
+        assertNull(missing.teacherSurname());
+        assertNull(missing.room());
+
+        ParsedLesson tooLong = normalize("Математика Лекция Иванов И.И. " + "а".repeat(51));
+        assertEquals("Иванов", tooLong.teacherSurname());
+        assertNull(tooLong.room());
+
+        ParsedLesson twoTeachers = normalize("Математика Лекция Иванов И.И. Петров П.П. 14-202");
+        assertEquals("Иванов", twoTeachers.teacherSurname());
+        assertNull(twoTeachers.room());
+    }
+
+    @Test
+    void recognizesDoubleSurnameAndRoomWithoutTeacher() {
+        ParsedLesson lesson = normalize("Математика Лекция Иванова-Петрова И.И. 14-202А");
+        assertEquals("Иванова-Петрова", lesson.teacherSurname());
+        assertEquals("14-202А", lesson.room());
+
+        ParsedLesson withoutTeacher = normalize("Математика Лекция 14 - 202А");
+        assertNull(withoutTeacher.teacherSurname());
+        assertEquals("14-202А", withoutTeacher.room());
+    }
 }
