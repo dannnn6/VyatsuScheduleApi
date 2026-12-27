@@ -4,7 +4,7 @@
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F)
 ![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-336791)
 ![Testing](https://img.shields.io/badge/Tests-JUnit%20%2B%20Mockito-blue)
-![JaCoCo](https://img.shields.io/badge/Coverage-JaCoCo-blue)
+[![Coverage](https://img.shields.io/badge/Coverage-JaCoCo-blue)](https://dannnn6.github.io/VyatsuScheduleApi/)
 
 Лабораторная работа № 6. REST API расписания ВятГУ: преподаватели, учебные группы, занятия, дополнительные сведения, загрузка HTML и PDF, импорт в PostgreSQL.
 
