@@ -2,9 +2,9 @@ name: Java CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [master]
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -91,7 +91,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload GitHub Pages artifact
-        if: github.ref == 'refs/heads/main' && vars.PUBLISH_COVERAGE == 'true'
+        if: github.ref == 'refs/heads/master' && vars.PUBLISH_COVERAGE == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: target/site/jacoco/
@@ -99,7 +99,7 @@ jobs:
   publish-coverage:
     name: Publish coverage report
     needs: build
-    if: github.ref == 'refs/heads/main' && vars.PUBLISH_COVERAGE == 'true'
+    if: github.ref == 'refs/heads/master' && vars.PUBLISH_COVERAGE == 'true'
     runs-on: ubuntu-latest
 
     permissions:
